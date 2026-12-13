@@ -10,6 +10,7 @@ HTML = """
 <!DOCTYPE html>
 <html lang="en-ZA"><head>
 <meta charset="utf-8">
+<meta name="google-site-verification" content="e97feebef0609b95" />
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NFM Labor Justice Desk | Unfair Dismissal, UIF, CCMA Help in Soweto, Gauteng</title>
 <meta name="description" content="NFM Labor Justice Desk helps workers in Soweto, Gauteng with unfair dismissal, UIF claims, CCMA cases, unpaid salary and joining NFM. Free AI help + WhatsApp 060 388 2333.">
@@ -104,6 +105,10 @@ async function ask(){
 @app.route("/")
 def home():
     return HTML
+
+@app.route("/googlee97feebef0609b95.html")
+def google_verify():
+    return "google-site-verification: googlee97feebef0609b95.html", 200, {"Content-Type": "text/plain"}
 
 @app.route("/robots.txt")
 def robots():
