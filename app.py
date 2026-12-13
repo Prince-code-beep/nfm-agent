@@ -16,21 +16,22 @@ def seo():
     prompt = f"""You are NFM Labor Justice Desk SEO / AEO Agent for South Africa.
     User question: {q}
     Give a short SEO title, a direct AEO answer in 2-3 sentences, and 3 key points.
-    Speak simply, helpful, for workers in Soweto / Gauteng. Mention NFM Labor Justice Desk.
-    Return as JSON with keys: title, answer, points."""
+    Speak simply, helpful, for workers in Soweto / Gauteng. Mention NFM Labor Justice Desk."""
     
     try:
         r = requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
             json={
-                "model": "llama-3.1-8b-instant",
+                "model": "openai/gpt-oss-120b",
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.7
             },
             timeout=30
         )
         data = r.json()
+        if "choices" not in data:
+            return jsonify({"query": q, "groq_reply": data, "status": "groq_error"})
         text = data["choices"][0]["message"]["content"]
         return jsonify({"query": q, "result": text, "status": "live"})
     except Exception as e:
