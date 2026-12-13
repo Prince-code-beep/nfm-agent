@@ -5,7 +5,7 @@ app = Flask(__name__)
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 
 # 👇 CHANGE THIS to your real WhatsApp number, e.g. 27821234567 (no + , no spaces)
-WHATSAPP_NUMBER = "27700000000"
+WHATSAPP_NUMBER = "0603882333"
 
 HTML = """
 <!DOCTYPE html>
