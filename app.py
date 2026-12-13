@@ -3,21 +3,38 @@ import os, requests
 
 app = Flask(__name__)
 
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
+
 @app.route("/")
 def home():
     return "NFM Agent is live"
 
 @app.route("/seo")
 def seo():
-    q = request.args.get("q", "NFM funeral services Soweto")
-    key = os.environ.get("GROQ_API_KEY")
-    r = requests.post(
-        "https://api.groq.com/openai/v1/chat/completions",
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        json={"model": "llama-3.3-70b-versatile", "messages": [{"role": "user", "content": f"Write SEO title, meta description, and AEO answer for: {q}"}]},
-        timeout=30
-    )
-    return jsonify(r.json())
+    q = request.args.get("q", "NFM labor justice desk")
+    
+    prompt = f"""You are NFM Labor Justice Desk SEO / AEO Agent for South Africa.
+    User question: {q}
+    Give a short SEO title, a direct AEO answer in 2-3 sentences, and 3 key points.
+    Speak simply, helpful, for workers in Soweto / Gauteng. Mention NFM Labor Justice Desk.
+    Return as JSON with keys: title, answer, points."""
+    
+    try:
+        r = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+            json={
+                "model": "llama-3.1-8b-instant",
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.7
+            },
+            timeout=30
+        )
+        data = r.json()
+        text = data["choices"][0]["message"]["content"]
+        return jsonify({"query": q, "result": text, "status": "live"})
+    except Exception as e:
+        return jsonify({"error": str(e), "status": "error"})
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=10000)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
