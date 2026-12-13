@@ -4,8 +4,8 @@ import os, requests
 app = Flask(__name__)
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 
-# 👇 CHANGE THIS to your real WhatsApp number, e.g. 27821234567 (no + , no spaces)
-WHATSAPP_NUMBER = "0603882333"
+# Your real WhatsApp number - 0603882333 in international format
+WHATSAPP_NUMBER = "27603882333"
 
 HTML = """
 <!DOCTYPE html>
@@ -21,7 +21,9 @@ button{width:100%;padding:14px;background:#facc15;border:none;border-radius:10px
 .quick button{width:auto;background:#1e293b;color:white;padding:9px 12px;font-size:13px;border:1px solid #334155}
 .card{background:white;color:#111;padding:16px;border-radius:12px;margin-top:16px;white-space:pre-wrap;line-height:1.6}
 .wa{display:block;text-align:center;background:#25D366;color:white;padding:14px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:14px;font-size:16px}
+.call{display:block;text-align:center;background:#2563eb;color:white;padding:14px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:10px;font-size:16px}
 .contact{background:#1e293b;padding:14px;border-radius:12px;margin-top:14px;text-align:center;line-height:1.7}
+.contact a{color:#facc15;text-decoration:none;font-weight:bold}
 small{color:#94a3b8}
 </style></head><body>
 <h1>⚖️ NFM Labor Justice Desk</h1>
@@ -37,10 +39,11 @@ small{color:#94a3b8}
 </div>
 <div id="out"></div>
 <a class="wa" href="https://wa.me/WHATSAPP_NUMBER" target="_blank">💬 Chat to NFM on WhatsApp</a>
+<a class="call" href="tel:+27603882333">📞 Call NFM: 060 388 2333</a>
 <div class="contact">
 <b>📞 Contact NFM Labor Justice Desk</b><br>
 Soweto • Gauteng • South Africa<br>
-WhatsApp: <b>WHATSAPP_NUMBER</b><br>
+WhatsApp / Call: <a href="tel:+27603882333">060 388 2333</a><br>
 Open: Mon - Fri • 08:00 - 17:00
 </div>
 <small>NFM Labor Justice Desk • Built for workers</small>
