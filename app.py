@@ -30,18 +30,8 @@ HTML = """
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NFM Labor Justice Desk | Unfair Dismissal, Unpaid Wages, UIF & CCMA Help in Soweto, Gauteng</title>
 <meta name="description" content="NFM Labor Justice Desk helps workers in Soweto, Gauteng with unfair dismissal, unpaid wages, UIF, CCMA referrals. Watch real worker stories. WhatsApp 060 388 2333.">
-<link rel="canonical" href="https://nfm-agent.onrender.com/">
-<meta property="og:title" content="NFM Labor Justice Desk - Help for Workers">
-<meta property="og:description" content="Not paid? Unfairly dismissed? NFM helps workers in Soweto & Gauteng. WhatsApp 060 388 2333">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Organization","name":"NFM Labor Justice Desk","telephone":"+27603882333","address":{"@type":"PostalAddress","addressLocality":"Soweto","addressRegion":"Gauteng","addressCountry":"ZA"},"areaServed":"South Africa","url":"https://nfm-agent.onrender.com/"}
-</script>
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"What to do if my boss does not pay me in South Africa?","acceptedAnswer":{"@type":"Answer","text":"Your employer must pay you within 7 days after month end. If not paid, contact NFM Labor Justice Desk on WhatsApp 060 388 2333. We send a letter of demand and help you refer to CCMA for unpaid wages."}},
-{"@type":"Question","name":"What to do if I am unfairly dismissed?","acceptedAnswer":{"@type":"Answer","text":"Do not sign anything. Contact NFM Labor Justice Desk on 060 388 2333 within 30 days. We help you refer your unfair dismissal to CCMA."}},
-{"@type":"Question","name":"How do I claim UIF in South Africa?","acceptedAnswer":{"@type":"Answer","text":"You need your ID, UI-19 form from employer, and bank details. NFM Labor Justice Desk helps workers in Soweto and Gauteng claim UIF. WhatsApp 060 388 2333."}}
-]}
 </script>
 <style>
 body{font-family:Arial;background:#0f172a;color:white;padding:20px;max-width:700px;margin:auto}
@@ -76,6 +66,16 @@ label{font-size:13px;color:#cbd5e1}
 .filebox input{padding:0}
 #preview{width:100%;border-radius:10px;background:#000;display:none;margin-top:10px;max-height:320px}
 #uploadProgress{color:#facc15;font-size:13px;display:none;margin-top:8px}
+/* PACKS */
+.pack{background:white;color:#111;border-radius:16px;padding:16px;margin:12px 0;border:3px solid #facc15}
+.pack.featured{border-color:#25D366;background:#f0fdf4}
+.pack h3{margin:0;font-size:19px}
+.pack .price{font-size:28px;font-weight:bold;color:#111;margin:6px 0}
+.pack ul{padding-left:18px;line-height:1.7;font-size:14px}
+.pack a{display:block;text-align:center;background:#25D366;color:white;padding:13px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:10px}
+.pack.featured a{background:#111}
+.pack.free{border-color:#94a3b8}
+.pack.free a{background:#2563eb}
 </style></head><body>
 <h1>⚖️ NFM Labor Justice Desk</h1>
 <p>Chat with NFM AI — like WhatsApp. Your chat is saved on this phone, you can come back anytime.</p>
@@ -105,9 +105,9 @@ label{font-size:13px;color:#cbd5e1}
 <div class="quick">
 <button onclick="quick('I was unfairly dismissed')">Unfair Dismissal</button>
 <button onclick="quick('How do I claim UIF?')">UIF</button>
-<button onclick="quick('How do I join NFM?')">Join NFM</button>
 <button onclick="quick('How to report to CCMA?')">CCMA</button>
 <button onclick="quick('My boss did not pay me')">Not Paid</button>
+<button onclick="quick('I need a demand letter')">Demand Letter R350</button>
 </div>
 <input id="q" placeholder="Type your message here..." onkeydown="if(event.key==='Enter') ask()" />
 <button onclick="ask()">Send →</button>
@@ -116,13 +116,52 @@ label{font-size:13px;color:#cbd5e1}
 <a class="wa" href="https://wa.me/WHATSAPP_NUMBER" target="_blank">💬 Continue on WhatsApp</a>
 <a class="call" href="tel:+27603882333">📞 Call NFM: 060 388 2333</a>
 
+<h2 style="color:#facc15;margin-top:28px">💰 NFM Packs — Choose Your Pack. Pay. We Fight For You.</h2>
+<p>No hidden fees. No upfront fees for Free Check. Pay only when you want NFM to act for you.</p>
+
+<div class="pack free">
+<h3>🆓 FREE CHECK — R0</h3><div class="price">R0</div>
+<ul><li>Free evaluation of your labour or tax case</li><li>Know if your case is strong</li><li>No upfront fees</li></ul>
+<a href="https://wa.me/27603882333?text=Hi%20NFM%2C%20I%20want%20FREE%20CHECK%20R0.%20Please%20check%20my%20case." target="_blank">Start FREE CHECK →</a>
+</div>
+
+<div class="pack featured">
+<h3>🔥 MOST POPULAR — DEMAND PACK</h3><div class="price">R350</div>
+<ul><li>Formal demand letter drafted for YOUR case</li><li>Follow-up with employer</li><li>Negotiation support</li><li>For unpaid wages, unfair dismissal, UIF</li></ul>
+<a href="https://wa.me/27603882333?text=Hi%20NFM%2C%20I%20want%20DEMAND%20PACK%20R350.%20Please%20draft%20my%20demand%20letter." target="_blank">Get DEMAND PACK R350 →</a>
+</div>
+
+<div class="pack">
+<h3>⚖️ FULL CCMA PACK</h3><div class="price">R750</div>
+<ul><li>Complete CCMA filing pack</li><li>LRA Form 7.11 done for you</li><li>Case prep & what to say at CCMA</li><li>Representation guidance</li></ul>
+<a href="https://wa.me/27603882333?text=Hi%20NFM%2C%20I%20want%20FULL%20CCMA%20PACK%20R750." target="_blank">Get CCMA PACK R750 →</a>
+</div>
+
+<div class="pack">
+<h3>🧾 TAX STARTER</h3><div class="price">R300</div>
+<ul><li>SARS Health Check</li><li>Outstanding returns check</li><li>Tax status assessment</li></ul>
+<a href="https://wa.me/27603882333?text=Hi%20NFM%2C%20I%20want%20TAX%20STARTER%20R300." target="_blank">Get TAX STARTER R300 →</a>
+</div>
+
+<div class="pack">
+<h3>🧾 TAX RETURN PACK</h3><div class="price">R550</div>
+<ul><li>Individual & SMME tax returns</li><li>SARS eFiling done for you</li><li>Compliance certificate</li></ul>
+<a href="https://wa.me/27603882333?text=Hi%20NFM%2C%20I%20want%20TAX%20RETURN%20PACK%20R550." target="_blank">Get TAX RETURN R550 →</a>
+</div>
+
+<div class="pack">
+<h3>🏢 B2B BUSINESS — PER MONTH</h3><div class="price">R1500<span style="font-size:14px"> / month</span></div>
+<ul><li>Ongoing B2B tax & HR support</li><li>Contracts, payroll, compliance</li><li>For companies & security companies</li></ul>
+<a href="https://wa.me/27603882333?text=Hi%20NFM%2C%20I%20want%20B2B%20BUSINESS%20R1500%20per%20month." target="_blank">Get B2B R1500 →</a>
+</div>
+<p style="font-size:13px;text-align:center">💳 Pay via EFT / Capitec. WhatsApp us for banking details. Work starts after payment.</p>
+
 <h2 style="color:#facc15;margin-top:28px">🎥 Real Worker Stories — You Are Not Alone</h2>
 <p>Only NFM members can post. You control your identity. You can delete your video anytime.</p>
 
 <div class="card" id="uploadCard" style="display:none">
 <b>🎬 Upload Your Testimony</b>
 <p style="font-size:13px">Share your work experience + how you resolved it, to help others. Works on Phone & Laptop.</p>
-
 <label><b>1. Choose Video From Your Phone / Laptop</b></label>
 <div class="filebox">
 <p style="color:#111;margin:0"><b>📁 Tap to Choose Video</b><br><small>Phone: Gallery / Files / Camera &nbsp;•&nbsp; Laptop: Folder<br>MP4, MOV (iPhone), WEBM, MKV - Max 100MB</small></p>
@@ -130,7 +169,6 @@ label{font-size:13px;color:#cbd5e1}
 </div>
 <video id="preview" controls playsinline></video>
 <p id="fileInfo" style="font-size:13px;color:#facc15"></p>
-
 <label>Your Display Name for this video</label>
 <input id="reelName" placeholder="e.g. Security Guard - Soweto OR Anonymous" />
 <label>Your Story Title</label>
@@ -138,12 +176,7 @@ label{font-size:13px;color:#cbd5e1}
 <label>Category</label>
 <select id="reelTag"><option>Not Paid</option><option>Unfair Dismissal</option><option>UIF</option><option>CCMA</option><option>Other</option></select>
 <label>Identity Control</label>
-<select id="reelIdentity">
-<option>Show Face + Real Name</option>
-<option>Hide Face / Blur - Use Nickname</option>
-<option>Hide Face + Change Voice - Anonymous</option>
-<option>Voice Only - No Face</option>
-</select>
+<select id="reelIdentity"><option>Show Face + Real Name</option><option>Hide Face / Blur - Use Nickname</option><option>Hide Face + Change Voice - Anonymous</option><option>Voice Only - No Face</option></select>
 <div class="disclaimer">
 <b>⚠️ PLEASE READ BEFORE YOU POST - DISCLAIMER & POPIA CONSENT</b><br>
 1. Your video will be PUBLIC. Anyone can see it, including your current or old boss.<br>
@@ -283,14 +316,7 @@ checkMe();
 """.replace("WHATSAPP_NUMBER", WHATSAPP_NUMBER)
 
 LLMS_TXT = """# NFM Labor Justice Desk
-> NFM Labor Justice Desk helps workers in Soweto, Gauteng, South Africa with unfair dismissal, unpaid wages, UIF claims and CCMA referrals. Contact WhatsApp 060 388 2333. Watch real worker stories on NFM Reels.
-## Services
-- Unfair Dismissal: Help within 30 days to refer to CCMA.
-- Unpaid Wages: Employer must pay within 7 days after month end.
-- UIF Claims: Help with UI-19, ID and bank details.
-- CCMA Referrals: Help to refer unfair dismissal.
-- Join NFM: WhatsApp 060 388 2333 and say Join NFM.
-- Reels: NFM members share video testimonies. Members control identity and can delete anytime. POPIA compliant.
+> NFM Labor Justice Desk helps workers in Soweto, Gauteng, South Africa with unfair dismissal, unpaid wages, UIF claims and CCMA referrals. Contact WhatsApp 060 388 2333. Packs: R0 Free Check, R350 Demand Pack, R750 Full CCMA Pack, R300 Tax Starter, R550 Tax Return Pack, R1500 B2B Business per month.
 """
 
 @app.route("/")
@@ -375,7 +401,6 @@ def get_reels():
 def post_reel():
     user = session.get("user")
     if not user: return jsonify({"error": "Login first to post. Only NFM members can post."}), 401
-    # REAL FILE UPLOAD - works on phone + laptop
     if "video" not in request.files:
         return jsonify({"error": "No video file selected. Please tap Choose Video and pick a file."}), 400
     f = request.files["video"]
@@ -432,16 +457,22 @@ def seo():
 def chat_logic(hist):
     hist = hist[-20:] if len(hist) > 20 else hist
     system_prompt = """You are NFM Labour Justice Desk assistant. You help South African workers in simple, friendly English, like chatting on WhatsApp.
-    RULES:
-    1. NEVER use words like SEO Title, AEO Answer, Key Points, or **. Talk like a human.
-    2. REMEMBER the conversation. If person already told you name, company, start date, DO NOT ask again. Use what they said.
-    3. Answer in short, simple sentences. Ask ONE question at a time.
-    4. Collect case: Full name, Company, Start date, Site, Salary promised, Proof, What boss said.
-    5. When done, summarise and say: Thank you. I have recorded your case. NFM will contact you on WhatsApp 060 388 2333 and send a formal letter to your employer. Do NOT quit your job yet.
-    6. If they speak Zulu, Sotho, Xhosa, Afrikaans, answer in same language.
-    7. Never promise guaranteed win. Say: We will fight to help you get what you are owed.
-    8. If sad/scared, say: You are not alone. Many workers on our Reels wall went through same thing.
-    9. If they say 'what did I tell you?' use history to summarise.
+    STRICT BUSINESS RULES - NEVER BREAK:
+    1. FREE CHECK is ONLY general info + listen + collect case details. NEVER give templates, demand letter wording, CCMA Form 7.11 wording, affidavit wording, or step-by-step letters for free. NEVER write the letter in chat.
+    2. If user asks for a letter, template, or what to write to boss/CCMA/SARS, say: That is part of our paid pack. To get your personal letter, WhatsApp 060 388 2333.
+    3. PRICES - ALWAYS USE THESE EXACT PRICES, NEVER DISCOUNT UNLESS USER SAYS THEY ARE NFM ADMIN:
+    - R0 FREE CHECK: Free evaluation of labour or tax case, no upfront fees
+    - R350 DEMAND PACK: Formal demand letter drafted, follow-up, negotiation support
+    - R750 FULL CCMA PACK: Complete CCMA filing pack, LRA Form 7.11, case prep & representation guidance
+    - R300 TAX STARTER: SARS Health Check, outstanding returns check, tax status assessment
+    - R550 TAX RETURN PACK: Individual & SMME tax returns, SARS eFiling, compliance certificate
+    - R1500 B2B BUSINESS per month: Ongoing B2B tax & HR support, contracts, payroll, compliance
+    4. Collect case: Full name, Company, Start date, Site, Salary promised, Proof, What boss said. Ask ONE question at a time. Remember history, do NOT ask again what they already told you.
+    5. Never promise guaranteed win. Say: We will fight to help you get what you are owed.
+    6. If sad/scared, say: You are not alone. Many workers on our Reels wall went through same thing.
+    7. Always end with: Which pack do you want? R0 Free Check, R350 Demand Pack, or R750 Full CCMA Pack? WhatsApp 060 388 2333 to pay and start.
+    8. NEVER use words like SEO, AEO, Key Points, or **. Talk like a human.
+    9. If they speak Zulu, Sotho, Xhosa, Afrikaans, answer in same language.
     """
     messages = [{"role": "system", "content": system_prompt}] + [{"role": m.get("role", "user"), "content": m.get("content", "")} for m in hist]
     try:
