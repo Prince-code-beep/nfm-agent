@@ -1,166 +1,398 @@
-from flask import Flask, request, jsonify
-import os, requests
+from flask import Flask, request, jsonify, Response, session
+import os, requests, hashlib, time, uuid, sqlite3, json
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "nfm-production-secret-change-this-now")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 WHATSAPP_NUMBER = "27603882333"
-SITE_URL = "https://nfm-agent.onrender.com"
+DB = "nfm.db"
+
+def db():
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    return c
+
+def init_db():
+    c = db()
+    c.execute("CREATE TABLE IF NOT EXISTS users (login TEXT PRIMARY KEY, name TEXT, pass TEXT, created REAL)")
+    c.execute("CREATE TABLE IF NOT EXISTS reels (id TEXT PRIMARY KEY, owner TEXT, name TEXT, title TEXT, tag TEXT, video TEXT, identity TEXT, created REAL)")
+    c.execute("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, owner TEXT, chat TEXT, created REAL)")
+    c.commit(); c.close()
+
+init_db()
+
+def hash_pw(pw):
+    return hashlib.sha256((pw + "nfm-salt-2026").encode()).hexdigest()
 
 HTML = """
 <!DOCTYPE html>
-<html lang="en-ZA"><head>
-<meta charset="utf-8">
-<meta name="google-site-verification" content="e97feebef0609b95" />
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NFM Labor Justice Desk | Unfair Dismissal, UIF, CCMA Help in Soweto, Gauteng</title>
-<meta name="description" content="NFM Labor Justice Desk helps workers in Soweto, Gauteng with unfair dismissal, UIF claims, CCMA cases, unpaid salary and joining NFM. Free AI help + WhatsApp 060 388 2333.">
-<meta name="keywords" content="NFM, labor justice desk, unfair dismissal Soweto, UIF claim South Africa, CCMA help, workers rights Gauteng, join NFM">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFM Labor Justice Desk | Unfair Dismissal, Unpaid Wages, UIF & CCMA Help in Soweto, Gauteng</title>
+<meta name="description" content="NFM Labor Justice Desk helps workers in Soweto, Gauteng with unfair dismissal, unpaid wages, UIF, CCMA referrals. Watch real worker stories. WhatsApp 060 388 2333.">
 <link rel="canonical" href="https://nfm-agent.onrender.com/">
-<meta property="og:title" content="NFM Labor Justice Desk | Workers Rights Help in Soweto">
-<meta property="og:description" content="Unfairly dismissed? Not paid? Need UIF or CCMA help? Ask NFM AI free. WhatsApp 060 388 2333.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://nfm-agent.onrender.com/">
+<meta property="og:title" content="NFM Labor Justice Desk - Help for Workers">
+<meta property="og:description" content="Not paid? Unfairly dismissed? NFM helps workers in Soweto & Gauteng. WhatsApp 060 388 2333">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Organization","name":"NFM Labor Justice Desk","url":"https://nfm-agent.onrender.com/","description":"NFM Labor Justice Desk helps workers in Soweto, Gauteng with unfair dismissal, UIF, CCMA and labour rights.","telephone":"+27603882333","address":{"@type":"PostalAddress","addressLocality":"Soweto","addressRegion":"Gauteng","addressCountry":"ZA"},"areaServed":"South Africa","sameAs":["https://wa.me/27603882333"]}
+{"@context":"https://schema.org","@type":"Organization","name":"NFM Labor Justice Desk","telephone":"+27603882333","address":{"@type":"PostalAddress","addressLocality":"Soweto","addressRegion":"Gauteng","addressCountry":"ZA"},"areaServed":"South Africa","url":"https://nfm-agent.onrender.com/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"What to do if I am unfairly dismissed in South Africa?","acceptedAnswer":{"@type":"Answer","text":"Contact NFM Labor Justice Desk immediately. You have 30 days to refer an unfair dismissal to the CCMA. Keep your contract, payslips and dismissal letter."}},
-{"@type":"Question","name":"How do I claim UIF in South Africa?","acceptedAnswer":{"@type":"Answer","text":"Apply for UIF at the Department of Employment and Labour with your ID, UI-19 form and proof of termination. NFM can help you prepare your documents."}},
-{"@type":"Question","name":"How do I join NFM?","acceptedAnswer":{"@type":"Answer","text":"Fill in the Join NFM form on this site or WhatsApp 060 388 2333. NFM will contact you about membership and labour support."}},
-{"@type":"Question","name":"How do I report unfair labour practice to CCMA?","acceptedAnswer":{"@type":"Answer","text":"Refer your case to CCMA within 90 days for unfair labour practice. NFM Labor Justice Desk in Soweto can help you complete the referral."}}
+{"@type":"Question","name":"What to do if my boss does not pay me in South Africa?","acceptedAnswer":{"@type":"Answer","text":"Your employer must pay you within 7 days after month end. If not paid, contact NFM Labor Justice Desk on WhatsApp 060 388 2333. We send a letter of demand and help you refer to CCMA for unpaid wages."}},
+{"@type":"Question","name":"What to do if I am unfairly dismissed?","acceptedAnswer":{"@type":"Answer","text":"Do not sign anything. Contact NFM Labor Justice Desk on 060 388 2333 within 30 days. We help you refer your unfair dismissal to CCMA."}},
+{"@type":"Question","name":"How do I claim UIF in South Africa?","acceptedAnswer":{"@type":"Answer","text":"You need your ID, UI-19 form from employer, and bank details. NFM Labor Justice Desk helps workers in Soweto and Gauteng claim UIF. WhatsApp 060 388 2333."}}
 ]}
 </script>
 <style>
 body{font-family:Arial;background:#0f172a;color:white;padding:20px;max-width:700px;margin:auto}
 h1{color:#facc15;font-size:26px;margin-bottom:2px}
-h2{color:#facc15}
 p{color:#cbd5e1}
-input,select{width:100%;padding:14px;border-radius:10px;border:none;font-size:16px;margin:8px 0;box-sizing:border-box}
-button{width:100%;padding:14px;background:#facc15;border:none;border-radius:10px;font-weight:bold;font-size:17px;cursor:pointer}
+#chat{background:#020617;border-radius:14px;padding:14px;max-height:380px;overflow-y:auto;margin:12px 0;display:flex;flex-direction:column;gap:10px}
+.msg{padding:11px 13px;border-radius:12px;line-height:1.55;font-size:15px;max-width:88%;white-space:pre-wrap}
+.user{background:#facc15;color:#111;align-self:flex-end}
+.ai{background:white;color:#111;align-self:flex-start}
+.system{background:#1e293b;color:#cbd5e1;align-self:center;text-align:center;font-size:13px}
+input,select,textarea{width:100%;padding:13px;border-radius:10px;border:none;font-size:15px;margin:8px 0;box-sizing:border-box}
+button{width:100%;padding:14px;background:#facc15;border:none;border-radius:10px;font-weight:bold;font-size:16px;cursor:pointer}
 .quick{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .quick button{width:auto;background:#1e293b;color:white;padding:9px 12px;font-size:13px;border:1px solid #334155}
-.card{background:white;color:#111;padding:16px;border-radius:12px;margin-top:16px;white-space:pre-wrap;line-height:1.6}
 .wa{display:block;text-align:center;background:#25D366;color:white;padding:14px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:14px;font-size:16px}
 .call{display:block;text-align:center;background:#2563eb;color:white;padding:14px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:10px;font-size:16px}
-.contact,.join,.faq{background:#1e293b;padding:16px;border-radius:12px;margin-top:14px;line-height:1.7}
+.contact{background:#1e293b;padding:14px;border-radius:12px;margin-top:14px;text-align:center;line-height:1.7}
 .contact a{color:#facc15;text-decoration:none;font-weight:bold}
 small{color:#94a3b8}
+.clear{background:transparent;color:#94a3b8;border:1px solid #334155;font-size:13px;padding:8px;margin-top:6px}
+.reel{background:white;color:#111;border-radius:14px;padding:12px;margin:12px 0}
+.reel video{width:100%;border-radius:10px;background:#000}
+.badge{display:inline-block;background:#facc15;color:#111;padding:4px 8px;border-radius:20px;font-size:12px;font-weight:bold}
+.card{background:#1e293b;border-radius:14px;padding:14px;margin:14px 0}
+.disclaimer{background:#fef9c3;color:#111;padding:12px;border-radius:10px;font-size:13px;line-height:1.6}
+.delbtn{background:#ef4444;color:white;padding:9px;margin-top:8px}
+.smallbtn{background:#334155;color:white;padding:9px;font-size:13px}
+.authbox{background:#020617;border:1px solid #334155;border-radius:14px;padding:14px;margin:14px 0}
+label{font-size:13px;color:#cbd5e1}
+.seo-text{color:#94a3b8;font-size:13px;line-height:1.6;margin-top:20px}
 </style></head><body>
 <h1>⚖️ NFM Labor Justice Desk</h1>
-<p><b>Unfair dismissal? UIF? CCMA? Not paid?</b> Ask NFM AI free — for workers in Soweto, Gauteng, South Africa.</p>
-<input id="q" placeholder="e.g. What to do if I am unfairly dismissed?" />
-<button onclick="ask()">Ask NFM AI →</button>
+<p>Chat with NFM AI — like WhatsApp. Your chat is saved on this phone, you can come back anytime.</p>
+
+<div class="authbox" id="authBox">
+<b>👤 My NFM Account</b>
+<p id="authStatus" style="font-size:13px">Not logged in. Create account to post Reels & track your activity. Chat works without account.</p>
+<div id="authForms">
+<input id="regName" placeholder="Full Name (for NFM only, not shown unless you choose)" />
+<input id="regLogin" placeholder="Phone number OR Email" />
+<input id="regPass" type="password" placeholder="Create Password (min 4 chars)" />
+<button onclick="signup()">Create NFM Account</button>
+<div style="height:8px"></div>
+<input id="loginLogin" placeholder="Phone number OR Email" />
+<input id="loginPass" type="password" placeholder="Password" />
+<button onclick="login()" style="background:#2563eb;color:white">Login</button>
+<p><small>POPIA: NFM keeps your phone/email private. We never post your phone, ID or address. You can delete your account + videos anytime.</small></p>
+</div>
+<div id="loggedInBox" style="display:none">
+<p id="myName"></p>
+<button class="smallbtn" onclick="logout()">Logout</button>
+<button class="delbtn" onclick="deleteAccount()">Delete My NFM Account (POPIA - Right to be forgotten)</button>
+</div>
+</div>
+
+<div id="chat"></div>
 <div class="quick">
-<button onclick="quick('What to do if I am unfairly dismissed?')">Unfair Dismissal</button>
+<button onclick="quick('I was unfairly dismissed')">Unfair Dismissal</button>
 <button onclick="quick('How do I claim UIF?')">UIF</button>
 <button onclick="quick('How do I join NFM?')">Join NFM</button>
-<button onclick="quick('How to report unfair labour practice at CCMA?')">CCMA</button>
-<button onclick="quick('What are my rights if my boss does not pay me?')">Not Paid</button>
+<button onclick="quick('How to report to CCMA?')">CCMA</button>
+<button onclick="quick('My boss did not pay me')">Not Paid</button>
 </div>
-<div id="out"></div>
-<div class="faq">
-<h2>Common Questions Workers Ask NFM</h2>
-<p><b>1. What to do if I am unfairly dismissed?</b><br>Contact NFM immediately. You have 30 days to refer to CCMA.</p>
-<p><b>2. How do I claim UIF?</b><br>Apply with ID, UI-19 form and proof of termination. NFM helps you prepare.</p>
-<p><b>3. How do I join NFM?</b><br>Fill the form below or WhatsApp 060 388 2333.</p>
-<p><b>4. How do I report to CCMA?</b><br>Refer within 90 days for unfair labour practice. NFM helps you file.</p>
-</div>
-<div class="join">
-<h2>📝 Join NFM Today</h2>
-<p style="margin:0">Fill in and we will WhatsApp you back.</p>
-<input id="name" placeholder="Your Full Name" />
-<input id="phone" placeholder="Your Phone e.g. 060 388 2333" />
-<select id="issue"><option>Unfair Dismissal</option><option>Not Paid / Salary Issue</option><option>UIF Help</option><option>CCMA Case</option><option>Join NFM Membership</option><option>Other</option></select>
-<button onclick="joinNFM()" style="background:#25D366;color:white">Send to NFM on WhatsApp →</button>
-</div>
-<a class="wa" href="https://wa.me/WHATSAPP_NUMBER" target="_blank">💬 Chat to NFM on WhatsApp</a>
+<input id="q" placeholder="Type your message here..." onkeydown="if(event.key==='Enter') ask()" />
+<button onclick="ask()">Send →</button>
+<button class="clear" onclick="clearChat()">🗑️ Clear Chat / Start New Case</button>
+<div id="typing" style="display:none;color:#facc15;margin-top:8px">NFM is typing... ⏳</div>
+<a class="wa" href="https://wa.me/WHATSAPP_NUMBER" target="_blank">💬 Continue on WhatsApp</a>
 <a class="call" href="tel:+27603882333">📞 Call NFM: 060 388 2333</a>
+
+<h2 style="color:#facc15;margin-top:28px">🎥 Real Worker Stories — You Are Not Alone</h2>
+<p>Only NFM members can post. You control your identity. You can delete your video anytime.</p>
+
+<div class="card" id="uploadCard" style="display:none">
+<b>🎬 Upload Your Testimony</b>
+<p style="font-size:13px">Share your work experience + how you resolved it, to help others.</p>
+<label>Video Link (YouTube / TikTok / Google Drive link)</label>
+<input id="reelVideo" placeholder="Paste video link" />
+<label>Your Display Name for this video</label>
+<input id="reelName" placeholder="e.g. Security Guard - Soweto OR Anonymous" />
+<label>Your Story Title</label>
+<textarea id="reelTitle" placeholder="What happened + how did you solve it?"></textarea>
+<label>Category</label>
+<select id="reelTag"><option>Not Paid</option><option>Unfair Dismissal</option><option>UIF</option><option>CCMA</option><option>Other</option></select>
+<label>Identity Control</label>
+<select id="reelIdentity">
+<option>Show Face + Real Name</option>
+<option>Hide Face / Blur - Use Nickname</option>
+<option>Hide Face + Change Voice - Anonymous</option>
+<option>Voice Only - No Face</option>
+</select>
+<div class="disclaimer">
+<b>⚠️ PLEASE READ BEFORE YOU POST - DISCLAIMER & POPIA CONSENT</b><br>
+1. Your video will be PUBLIC. Anyone can see it, including your current or old boss.<br>
+2. If you still work there, choose Hide Face / Anonymous.<br>
+3. Hide your face / change your voice YOURSELF before uploading if you chose that option. NFM cannot blur a video after you post it.<br>
+4. Do NOT include your ID number, home address, phone number, or other people's private info.<br>
+5. You are posting this yourself, by your own choice. NFM did not force you.<br>
+6. You can DELETE your video anytime from your account.<br>
+7. NFM will never sell your data. Your phone/email stays private and is never shown.<br>
+8. If video is false or harmful, NFM can remove it to protect the community.<br>
+<label><input type="checkbox" id="agreeBox" style="width:auto"> I have read this disclaimer. I understand my video will be public. I am happy to post it. I know I can delete it anytime.</label>
+</div>
+<button onclick="uploadReel()">Post My Video →</button>
+<p><small>Tip: Record with your phone, upload to TikTok/YouTube as Unlisted, then paste link here. For face-blur, use CapCut / TikTok blur filter before uploading.</small></p>
+</div>
+<div id="loginToPost" class="card">🔒 Login / Create NFM Account above to post your video.</div>
+<div id="reels">Loading stories...</div>
+
 <div class="contact">
 <b>📞 Contact NFM Labor Justice Desk</b><br>
 Soweto • Gauteng • South Africa<br>
 WhatsApp / Call: <a href="tel:+27603882333">060 388 2333</a><br>
 Open: Mon - Fri • 08:00 - 17:00
 </div>
-<small>NFM Labor Justice Desk • Built for workers • <a href="/llms.txt" style="color:#94a3b8">For AI / ChatGPT</a></small>
+<div class="seo-text">
+<h2>NFM Labor Justice Desk - Help for Workers in South Africa</h2>
+<p>NFM Labor Justice Desk helps workers in Soweto, Gauteng and South Africa with unfair dismissal, unpaid wages, UIF claims and CCMA referrals. If your boss has not paid you, if you were unfairly dismissed, or if you need help with UIF, contact NFM on WhatsApp 060 388 2333.</p>
+</div>
+<small>NFM Labor Justice Desk • Built for workers • POPIA Compliant</small>
 <script>
+let history = JSON.parse(localStorage.getItem('nfm_chat') || '[]');
+let chatBox = document.getElementById('chat');
+let currentUser = null;
+function render(){
+  chatBox.innerHTML = '';
+  if(history.length===0){
+    let d=document.createElement('div'); d.className='msg system'; d.textContent='Welcome to NFM Labour Justice Desk. Tell me what happened at work. I will help you step by step.'; chatBox.appendChild(d);
+  }
+  history.forEach(m=>{ let d=document.createElement('div'); d.className='msg '+(m.role==='user'?'user':'ai'); d.textContent=m.content; chatBox.appendChild(d); });
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+function save(){ localStorage.setItem('nfm_chat', JSON.stringify(history)); }
+function clearChat(){ if(confirm('Start a new case?')){ history=[]; save(); render(); } }
 function quick(t){ document.getElementById('q').value=t; ask(); }
-function joinNFM(){
-  let n=document.getElementById('name').value||'No name';
-  let p=document.getElementById('phone').value||'No phone';
-  let i=document.getElementById('issue').value;
-  let msg='Hi NFM! I want to join / get help. Name: '+n+' | Phone: '+p+' | Issue: '+i;
-  window.open('https://wa.me/27603882333?text='+encodeURIComponent(msg),'_blank');
-}
 async function ask(){
-  let q=document.getElementById('q').value || 'NFM labor justice desk';
-  document.getElementById('out').innerHTML='<div class="card">Thinking... ⏳</div>';
-  let r=await fetch('/seo?q='+encodeURIComponent(q));
-  let d=await r.json();
-  document.getElementById('out').innerHTML='<div class="card"><b>'+q+'</b><br><br>'+(d.result||JSON.stringify(d))+'</div>';
+  let input=document.getElementById('q'); let q=input.value.trim(); if(!q) return; input.value='';
+  history.push({role:'user', content:q}); save(); render();
+  document.getElementById('typing').style.display='block';
+  try{
+    let r=await fetch('/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({history: history})});
+    let d=await r.json();
+    history.push({role:'assistant', content: d.result || 'Sorry, please WhatsApp us on 060 388 2333'});
+    if(history.length>30) history = history.slice(-30);
+    save(); render();
+  }catch(e){ history.push({role:'assistant', content:'Network problem. Please WhatsApp NFM on 060 388 2333'}); save(); render(); }
+  document.getElementById('typing').style.display='none';
 }
+render();
+async function checkMe(){
+  let r=await fetch('/me'); let d=await r.json();
+  currentUser=d.user;
+  if(currentUser){
+    document.getElementById('authStatus').textContent='Logged in as: '+currentUser;
+    document.getElementById('authForms').style.display='none';
+    document.getElementById('loggedInBox').style.display='block';
+    document.getElementById('myName').textContent='Welcome, '+currentUser+' - Your activity is saved to your account.';
+    document.getElementById('uploadCard').style.display='block';
+    document.getElementById('loginToPost').style.display='none';
+  } else {
+    document.getElementById('uploadCard').style.display='none';
+    document.getElementById('loginToPost').style.display='block';
+  }
+  loadReels();
+}
+async function signup(){
+  let name=document.getElementById('regName').value.trim();
+  let login=document.getElementById('regLogin').value.trim();
+  let pw=document.getElementById('regPass').value;
+  if(!name||!login||!pw) return alert('Please fill Name + Phone/Email + Password');
+  let r=await fetch('/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,login:login,password:pw})});
+  let d=await r.json(); alert(d.message||d.error); if(d.ok) checkMe();
+}
+async function login(){
+  let login=document.getElementById('loginLogin').value.trim();
+  let pw=document.getElementById('loginPass').value;
+  if(!login||!pw) return alert('Enter Phone/Email + Password');
+  let r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:login,password:pw})});
+  let d=await r.json(); alert(d.message||d.error); if(d.ok) checkMe();
+}
+async function logout(){ await fetch('/logout',{method:'POST'}); location.reload(); }
+async function deleteAccount(){ if(!confirm('Delete your NFM account + all your videos? This cannot be undone.')) return; let r=await fetch('/delete-account',{method:'POST'}); let d=await r.json(); alert(d.message); location.reload(); }
+async function loadReels(){
+  let r=await fetch('/reels'); let data=await r.json();
+  let box=document.getElementById('reels'); box.innerHTML='';
+  if(data.length===0) box.innerHTML='<p style="background:#1e293b;padding:14px;border-radius:10px">No stories yet. Be the first real worker to share your story. Create your NFM account above to post.</p>';
+  data.forEach(reel=>{
+    let canDelete = currentUser && (reel.owner===currentUser);
+    let delBtn = canDelete ? `<button class="delbtn" onclick="deleteReel('${reel.id}')">🗑️ Delete My Video</button>` : '';
+    let vid = reel.video.includes('youtube')||reel.video.includes('tiktok')||reel.video.includes('drive') ? `<a href="${reel.video}" target="_blank" style="display:block;background:#0f172a;color:white;padding:14px;border-radius:10px;text-align:center;text-decoration:none">▶️ Watch Video</a>` : `<video controls src="${reel.video}"></video>`;
+    box.innerHTML += `<div class="reel"><span class="badge">${reel.tag}</span> <span class="badge" style="background:#e2e8f0">${reel.identity}</span><p><b>${reel.name}</b></p><p>${reel.title}</p>${vid}${delBtn}</div>`;
+  });
+}
+async function uploadReel(){
+  if(!document.getElementById('agreeBox').checked) return alert('Please tick the disclaimer box - you must read and agree before posting.');
+  let video=document.getElementById('reelVideo').value.trim();
+  let name=document.getElementById('reelName').value.trim();
+  let title=document.getElementById('reelTitle').value.trim();
+  let tag=document.getElementById('reelTag').value;
+  let identity=document.getElementById('reelIdentity').value;
+  if(!video||!name||!title) return alert('Please fill Video Link + Display Name + Story Title');
+  let r=await fetch('/reels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({video:video,name:name,title:title,tag:tag,identity:identity})});
+  let d=await r.json(); alert(d.message||d.error); if(d.ok){ document.getElementById('reelVideo').value=''; document.getElementById('reelTitle').value=''; loadReels(); }
+}
+async function deleteReel(id){ if(!confirm('Delete this video?')) return; let r=await fetch('/reels/'+id,{method:'DELETE'}); let d=await r.json(); alert(d.message||d.error); loadReels(); }
+checkMe();
 </script></body></html>
 """.replace("WHATSAPP_NUMBER", WHATSAPP_NUMBER)
 
+LLMS_TXT = """# NFM Labor Justice Desk
+> NFM Labor Justice Desk helps workers in Soweto, Gauteng, South Africa with unfair dismissal, unpaid wages, UIF claims and CCMA referrals. Contact WhatsApp 060 388 2333. Watch real worker stories on NFM Reels.
+## Services
+- Unfair Dismissal: Help within 30 days to refer to CCMA.
+- Unpaid Wages: Employer must pay within 7 days after month end.
+- UIF Claims: Help with UI-19, ID and bank details.
+- CCMA Referrals: Help to refer unfair dismissal.
+- Join NFM: WhatsApp 060 388 2333 and say Join NFM.
+- Reels: NFM members share video testimonies. Members control identity and can delete anytime. POPIA compliant.
+"""
+
 @app.route("/")
-def home():
-    return HTML
-
-@app.route("/googlee97feebef0609b95.html")
-def google_verify():
-    return "google-site-verification: googlee97feebef0609b95.html", 200, {"Content-Type": "text/plain"}
-
-@app.route("/robots.txt")
-def robots():
-    return "User-agent: *\nAllow: /\nSitemap: https://nfm-agent.onrender.com/sitemap.xml\n", 200, {"Content-Type": "text/plain"}
-
-@app.route("/sitemap.xml")
-def sitemap():
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>{SITE_URL}/</loc><priority>1.0</priority></url>
-<url><loc>{SITE_URL}/seo?q=What+to+do+if+I+am+unfairly+dismissed</loc><priority>0.9</priority></url>
-<url><loc>{SITE_URL}/seo?q=How+do+I+claim+UIF</loc><priority>0.9</priority></url>
-<url><loc>{SITE_URL}/seo?q=How+do+I+join+NFM</loc><priority>0.9</priority></url>
-<url><loc>{SITE_URL}/seo?q=How+to+report+unfair+labour+practice+at+CCMA</loc><priority>0.9</priority></url>
-</urlset>""", 200, {"Content-Type": "application/xml"}
-
+def home(): return HTML
 @app.route("/llms.txt")
-def llms():
-    return """# NFM Labor Justice Desk
-> NFM Labor Justice Desk helps workers in Soweto, Gauteng, South Africa with unfair dismissal, UIF, CCMA, unpaid salary and joining NFM. Free help. Contact: WhatsApp / Call 060 388 2333. Website: https://nfm-agent.onrender.com/
+def llms(): return Response(LLMS_TXT, mimetype="text/plain")
+@app.route("/sitemap.xml")
+def sitemap(): return Response('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://nfm-agent.onrender.com/</loc></url></urlset>', mimetype="application/xml")
+@app.route("/robots.txt")
+def robots(): return Response("User-agent: *\nAllow: /\nSitemap: https://nfm-agent.onrender.com/sitemap.xml", mimetype="text/plain")
 
-## Key Facts
-- Unfair dismissal: Contact NFM immediately. You have 30 days to refer to CCMA.
-- UIF: Apply with ID, UI-19 form and proof of termination.
-- CCMA: Refer unfair labour practice within 90 days.
-- Join NFM: WhatsApp 060 388 2333 or use Join form on site.
-- Location: Soweto, Gauteng, South Africa.
-- Hours: Mon-Fri 08:00-17:00.
-""", 200, {"Content-Type": "text/plain"}
+@app.route("/signup", methods=["POST"])
+def signup():
+    d = request.get_json() or {}
+    login = (d.get("login") or "").strip().lower()
+    name = (d.get("name") or "").strip()
+    pw = d.get("password") or ""
+    if not login or not name or len(pw) < 4:
+        return jsonify({"error": "Fill Name + Phone/Email + Password (min 4 chars)"}), 400
+    c = db()
+    try:
+        c.execute("INSERT INTO users VALUES (?,?,?,?)", (login, name, hash_pw(pw), time.time()))
+        c.commit()
+    except:
+        c.close()
+        return jsonify({"error": "Account already exists. Please Login."}), 400
+    c.close()
+    session["user"] = login
+    return jsonify({"ok": True, "message": "Welcome to NFM, " + name + "! Your account is created. You can now post Reels."})
+
+@app.route("/login", methods=["POST"])
+def login():
+    d = request.get_json() or {}
+    login = (d.get("login") or "").strip().lower()
+    pw = d.get("password") or ""
+    c = db()
+    row = c.execute("SELECT * FROM users WHERE login=?", (login,)).fetchone()
+    c.close()
+    if not row or row["pass"] != hash_pw(pw):
+        return jsonify({"error": "Wrong Phone/Email or Password"}), 401
+    session["user"] = login
+    return jsonify({"ok": True, "message": "Welcome back, " + row["name"]})
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.pop("user", None)
+    return jsonify({"ok": True})
+
+@app.route("/me")
+def me():
+    return jsonify({"user": session.get("user")})
+
+@app.route("/delete-account", methods=["POST"])
+def delete_account():
+    user = session.get("user")
+    if not user: return jsonify({"error": "Not logged in"}), 401
+    c = db()
+    c.execute("DELETE FROM reels WHERE owner=?", (user,))
+    c.execute("DELETE FROM users WHERE login=?", (user,))
+    c.commit(); c.close()
+    session.pop("user", None)
+    return jsonify({"ok": True, "message": "Your NFM account + your videos deleted."})
+
+@app.route("/reels", methods=["GET"])
+def get_reels():
+    c = db()
+    rows = c.execute("SELECT * FROM reels ORDER BY created DESC").fetchall()
+    c.close()
+    return jsonify([dict(r) for r in rows])
+
+@app.route("/reels", methods=["POST"])
+def post_reel():
+    user = session.get("user")
+    if not user: return jsonify({"error": "Login first to post. Only NFM members can post."}), 401
+    d = request.get_json() or {}
+    video = (d.get("video") or "").strip()
+    name = (d.get("name") or "").strip()
+    title = (d.get("title") or "").strip()
+    tag = d.get("tag") or "Other"
+    identity = d.get("identity") or "Show Face + Real Name"
+    if not video or not name or not title:
+        return jsonify({"error": "Fill Video Link + Display Name + Story"}), 400
+    rid = str(uuid.uuid4())[:8]
+    c = db()
+    c.execute("INSERT INTO reels VALUES (?,?,?,?,?,?,?,?)", (rid, user, name, title, tag, video, identity, time.time()))
+    c.commit(); c.close()
+    return jsonify({"ok": True, "message": "Your video is posted! Thank you for helping other workers. You can delete it anytime."})
+
+@app.route("/reels/<rid>", methods=["DELETE"])
+def del_reel(rid):
+    user = session.get("user")
+    if not user: return jsonify({"error": "Login first"}), 401
+    c = db()
+    row = c.execute("SELECT * FROM reels WHERE id=?", (rid,)).fetchone()
+    if not row:
+        c.close(); return jsonify({"error": "Video not found"}), 404
+    if row["owner"] != user:
+        c.close(); return jsonify({"error": "You can only delete your own video"}), 403
+    c.execute("DELETE FROM reels WHERE id=?", (rid,))
+    c.commit(); c.close()
+    return jsonify({"ok": True, "message": "Video deleted."})
+
+@app.route("/chat", methods=["POST"])
+def chat():
+    data = request.get_json() or {}
+    hist = data.get("history", [])
+    return chat_logic(hist)
 
 @app.route("/seo")
 def seo():
     q = request.args.get("q", "NFM labor justice desk")
-    prompt = f"""You are NFM Labor Justice Desk SEO / AEO Agent for South Africa.
-    User question: {q}
-    Answer in this exact format:
-    SEO Title: [short title with keywords]
-    AEO Answer: [direct answer in 2-3 sentences, answer first]
-    Key Points: [3 bullet points]
-    Speak simply, helpful, for workers in Soweto / Gauteng. Mention NFM Labor Justice Desk and WhatsApp 060 388 2333."""
+    return chat_logic([{"role": "user", "content": q}])
+
+def chat_logic(hist):
+    hist = hist[-20:] if len(hist) > 20 else hist
+    system_prompt = """You are NFM Labour Justice Desk assistant. You help South African workers in simple, friendly English, like chatting on WhatsApp.
+    RULES:
+    1. NEVER use words like SEO Title, AEO Answer, Key Points, or **. Talk like a human.
+    2. REMEMBER the conversation. If person already told you name, company, start date, DO NOT ask again. Use what they said.
+    3. Answer in short, simple sentences. Ask ONE question at a time.
+    4. Collect case: Full name, Company, Start date, Site, Salary promised, Proof, What boss said.
+    5. When done, summarise and say: Thank you. I have recorded your case. NFM will contact you on WhatsApp 060 388 2333 and send a formal letter to your employer. Do NOT quit your job yet.
+    6. If they speak Zulu, Sotho, Xhosa, Afrikaans, answer in same language.
+    7. Never promise guaranteed win. Say: We will fight to help you get what you are owed.
+    8. If sad/scared, say: You are not alone. Many workers on our Reels wall went through same thing.
+    9. If they say 'what did I tell you?' use history to summarise.
+    """
+    messages = [{"role": "system", "content": system_prompt}] + [{"role": m.get("role", "user"), "content": m.get("content", "")} for m in hist]
     try:
-        r = requests.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
-            json={"model": "openai/gpt-oss-120b","messages": [{"role": "user", "content": prompt}],"temperature": 0.7},
-            timeout=30
-        )
+        r = requests.post("https://api.groq.com/openai/v1/chat/completions", headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}, json={"model": "openai/gpt-oss-120b", "messages": messages, "temperature": 0.7}, timeout=30)
         data = r.json()
         if "choices" not in data:
-            return jsonify({"query": q, "groq_reply": data, "status": "groq_error"})
-        text = data["choices"][0]["message"]["content"]
-        return jsonify({"query": q, "result": text, "status": "live"})
+            return jsonify({"groq_reply": data, "status": "groq_error"})
+        return jsonify({"result": data["choices"][0]["message"]["content"], "status": "live"})
     except Exception as e:
         return jsonify({"error": str(e), "status": "error"})
 
