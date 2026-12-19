@@ -1,11 +1,14 @@
-from flask import Flask, request, jsonify, Response, session
-import os, requests, hashlib, time, uuid, sqlite3, json
+from flask import Flask, request, jsonify, Response, session, send_from_directory
+import os, requests, hashlib, time, uuid, sqlite3
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "nfm-production-secret-change-this-now")
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 WHATSAPP_NUMBER = "27603882333"
 DB = "nfm.db"
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+ALLOWED_EXT = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".3gp"}
 
 def db():
     c = sqlite3.connect(DB)
@@ -16,9 +19,7 @@ def init_db():
     c = db()
     c.execute("CREATE TABLE IF NOT EXISTS users (login TEXT PRIMARY KEY, name TEXT, pass TEXT, created REAL)")
     c.execute("CREATE TABLE IF NOT EXISTS reels (id TEXT PRIMARY KEY, owner TEXT, name TEXT, title TEXT, tag TEXT, video TEXT, identity TEXT, created REAL)")
-    c.execute("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, owner TEXT, chat TEXT, created REAL)")
     c.commit(); c.close()
-
 init_db()
 
 def hash_pw(pw):
@@ -62,7 +63,7 @@ button{width:100%;padding:14px;background:#facc15;border:none;border-radius:10px
 small{color:#94a3b8}
 .clear{background:transparent;color:#94a3b8;border:1px solid #334155;font-size:13px;padding:8px;margin-top:6px}
 .reel{background:white;color:#111;border-radius:14px;padding:12px;margin:12px 0}
-.reel video{width:100%;border-radius:10px;background:#000}
+.reel video{width:100%;border-radius:10px;background:#000;max-height:480px}
 .badge{display:inline-block;background:#facc15;color:#111;padding:4px 8px;border-radius:20px;font-size:12px;font-weight:bold}
 .card{background:#1e293b;border-radius:14px;padding:14px;margin:14px 0}
 .disclaimer{background:#fef9c3;color:#111;padding:12px;border-radius:10px;font-size:13px;line-height:1.6}
@@ -71,6 +72,10 @@ small{color:#94a3b8}
 .authbox{background:#020617;border:1px solid #334155;border-radius:14px;padding:14px;margin:14px 0}
 label{font-size:13px;color:#cbd5e1}
 .seo-text{color:#94a3b8;font-size:13px;line-height:1.6;margin-top:20px}
+.filebox{background:white;color:#111;padding:16px;border-radius:10px;text-align:center;border:2px dashed #94a3b8;margin:8px 0}
+.filebox input{padding:0}
+#preview{width:100%;border-radius:10px;background:#000;display:none;margin-top:10px;max-height:320px}
+#uploadProgress{color:#facc15;font-size:13px;display:none;margin-top:8px}
 </style></head><body>
 <h1>⚖️ NFM Labor Justice Desk</h1>
 <p>Chat with NFM AI — like WhatsApp. Your chat is saved on this phone, you can come back anytime.</p>
@@ -116,9 +121,16 @@ label{font-size:13px;color:#cbd5e1}
 
 <div class="card" id="uploadCard" style="display:none">
 <b>🎬 Upload Your Testimony</b>
-<p style="font-size:13px">Share your work experience + how you resolved it, to help others.</p>
-<label>Video Link (YouTube / TikTok / Google Drive link)</label>
-<input id="reelVideo" placeholder="Paste video link" />
+<p style="font-size:13px">Share your work experience + how you resolved it, to help others. Works on Phone & Laptop.</p>
+
+<label><b>1. Choose Video From Your Phone / Laptop</b></label>
+<div class="filebox">
+<p style="color:#111;margin:0"><b>📁 Tap to Choose Video</b><br><small>Phone: Gallery / Files / Camera &nbsp;•&nbsp; Laptop: Folder<br>MP4, MOV (iPhone), WEBM, MKV - Max 100MB</small></p>
+<input type="file" id="reelFile" accept="video/*,.mov,.mp4,.webm,.mkv,.avi,.m4v,.3gp" onchange="previewVideo()" />
+</div>
+<video id="preview" controls playsinline></video>
+<p id="fileInfo" style="font-size:13px;color:#facc15"></p>
+
 <label>Your Display Name for this video</label>
 <input id="reelName" placeholder="e.g. Security Guard - Soweto OR Anonymous" />
 <label>Your Story Title</label>
@@ -144,8 +156,9 @@ label{font-size:13px;color:#cbd5e1}
 8. If video is false or harmful, NFM can remove it to protect the community.<br>
 <label><input type="checkbox" id="agreeBox" style="width:auto"> I have read this disclaimer. I understand my video will be public. I am happy to post it. I know I can delete it anytime.</label>
 </div>
-<button onclick="uploadReel()">Post My Video →</button>
-<p><small>Tip: Record with your phone, upload to TikTok/YouTube as Unlisted, then paste link here. For face-blur, use CapCut / TikTok blur filter before uploading.</small></p>
+<button id="uploadBtn" onclick="uploadReel()">Upload My Video →</button>
+<div id="uploadProgress">Uploading... Please keep this page open. Do not close.</div>
+<p><small>Tip: On phone, record in your Camera app first, then come here and Choose Video. For face-blur, use CapCut / TikTok blur filter before uploading.</small></p>
 </div>
 <div id="loginToPost" class="card">🔒 Login / Create NFM Account above to post your video.</div>
 <div id="reels">Loading stories...</div>
@@ -190,6 +203,14 @@ async function ask(){
   document.getElementById('typing').style.display='none';
 }
 render();
+function previewVideo(){
+  let f=document.getElementById('reelFile').files[0];
+  if(!f) return;
+  if(f.size > 100*1024*1024) return alert('Video too big. Max 100MB. Please trim / compress it.');
+  document.getElementById('fileInfo').textContent='Selected: '+f.name+' - '+(f.size/1024/1024).toFixed(1)+' MB - Ready to upload';
+  let p=document.getElementById('preview');
+  p.src=URL.createObjectURL(f); p.style.display='block'; p.load();
+}
 async function checkMe(){
   let r=await fetch('/me'); let d=await r.json();
   currentUser=d.user;
@@ -230,20 +251,31 @@ async function loadReels(){
   data.forEach(reel=>{
     let canDelete = currentUser && (reel.owner===currentUser);
     let delBtn = canDelete ? `<button class="delbtn" onclick="deleteReel('${reel.id}')">🗑️ Delete My Video</button>` : '';
-    let vid = reel.video.includes('youtube')||reel.video.includes('tiktok')||reel.video.includes('drive') ? `<a href="${reel.video}" target="_blank" style="display:block;background:#0f172a;color:white;padding:14px;border-radius:10px;text-align:center;text-decoration:none">▶️ Watch Video</a>` : `<video controls src="${reel.video}"></video>`;
-    box.innerHTML += `<div class="reel"><span class="badge">${reel.tag}</span> <span class="badge" style="background:#e2e8f0">${reel.identity}</span><p><b>${reel.name}</b></p><p>${reel.title}</p>${vid}${delBtn}</div>`;
+    box.innerHTML += `<div class="reel"><span class="badge">${reel.tag}</span> <span class="badge" style="background:#e2e8f0">${reel.identity}</span><p><b>${reel.name}</b></p><p>${reel.title}</p><video controls playsinline preload="metadata" src="${reel.video}"></video>${delBtn}</div>`;
   });
 }
 async function uploadReel(){
   if(!document.getElementById('agreeBox').checked) return alert('Please tick the disclaimer box - you must read and agree before posting.');
-  let video=document.getElementById('reelVideo').value.trim();
+  let file=document.getElementById('reelFile').files[0];
+  if(!file) return alert('Please CHOOSE a video file first - Tap Choose Video and pick from your Phone / PC.');
   let name=document.getElementById('reelName').value.trim();
   let title=document.getElementById('reelTitle').value.trim();
   let tag=document.getElementById('reelTag').value;
   let identity=document.getElementById('reelIdentity').value;
-  if(!video||!name||!title) return alert('Please fill Video Link + Display Name + Story Title');
-  let r=await fetch('/reels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({video:video,name:name,title:title,tag:tag,identity:identity})});
-  let d=await r.json(); alert(d.message||d.error); if(d.ok){ document.getElementById('reelVideo').value=''; document.getElementById('reelTitle').value=''; loadReels(); }
+  if(!name||!title) return alert('Please fill Display Name + Story Title');
+  let fd=new FormData();
+  fd.append('video', file);
+  fd.append('name', name); fd.append('title', title); fd.append('tag', tag); fd.append('identity', identity);
+  document.getElementById('uploadBtn').disabled=true;
+  document.getElementById('uploadProgress').style.display='block';
+  try{
+    let r=await fetch('/reels',{method:'POST',body:fd});
+    let d=await r.json();
+    alert(d.message||d.error);
+    if(d.ok){ document.getElementById('reelFile').value=''; document.getElementById('reelTitle').value=''; document.getElementById('preview').style.display='none'; document.getElementById('fileInfo').textContent=''; loadReels(); }
+  }catch(e){ alert('Upload failed. Check your internet and try again.'); }
+  document.getElementById('uploadBtn').disabled=false;
+  document.getElementById('uploadProgress').style.display='none';
 }
 async function deleteReel(id){ if(!confirm('Delete this video?')) return; let r=await fetch('/reels/'+id,{method:'DELETE'}); let d=await r.json(); alert(d.message||d.error); loadReels(); }
 checkMe();
@@ -269,6 +301,9 @@ def llms(): return Response(LLMS_TXT, mimetype="text/plain")
 def sitemap(): return Response('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://nfm-agent.onrender.com/</loc></url></urlset>', mimetype="application/xml")
 @app.route("/robots.txt")
 def robots(): return Response("User-agent: *\nAllow: /\nSitemap: https://nfm-agent.onrender.com/sitemap.xml", mimetype="text/plain")
+@app.route("/uploads/<path:filename>")
+def serve_upload(filename):
+    return send_from_directory(UPLOAD_FOLDER, filename)
 
 @app.route("/signup", methods=["POST"])
 def signup():
@@ -316,6 +351,13 @@ def delete_account():
     user = session.get("user")
     if not user: return jsonify({"error": "Not logged in"}), 401
     c = db()
+    rows = c.execute("SELECT video FROM reels WHERE owner=?", (user,)).fetchall()
+    for r in rows:
+        try:
+            p = r["video"].replace("/uploads/", "")
+            fp = os.path.join(UPLOAD_FOLDER, p)
+            if os.path.exists(fp): os.remove(fp)
+        except: pass
     c.execute("DELETE FROM reels WHERE owner=?", (user,))
     c.execute("DELETE FROM users WHERE login=?", (user,))
     c.commit(); c.close()
@@ -333,19 +375,29 @@ def get_reels():
 def post_reel():
     user = session.get("user")
     if not user: return jsonify({"error": "Login first to post. Only NFM members can post."}), 401
-    d = request.get_json() or {}
-    video = (d.get("video") or "").strip()
-    name = (d.get("name") or "").strip()
-    title = (d.get("title") or "").strip()
-    tag = d.get("tag") or "Other"
-    identity = d.get("identity") or "Show Face + Real Name"
-    if not video or not name or not title:
-        return jsonify({"error": "Fill Video Link + Display Name + Story"}), 400
+    # REAL FILE UPLOAD - works on phone + laptop
+    if "video" not in request.files:
+        return jsonify({"error": "No video file selected. Please tap Choose Video and pick a file."}), 400
+    f = request.files["video"]
+    if f.filename == "":
+        return jsonify({"error": "No video file selected. Please tap Choose Video and pick a file."}), 400
+    ext = os.path.splitext(f.filename)[1].lower()
+    if ext not in ALLOWED_EXT:
+        return jsonify({"error": "Only video files allowed: MP4, MOV, WEBM, MKV, AVI, M4V, 3GP"}), 400
+    name = (request.form.get("name") or "").strip()
+    title = (request.form.get("title") or "").strip()
+    tag = request.form.get("tag") or "Other"
+    identity = request.form.get("identity") or "Show Face + Real Name"
+    if not name or not title:
+        return jsonify({"error": "Fill Display Name + Story Title"}), 400
+    fname = str(uuid.uuid4())[:8] + ext
+    f.save(os.path.join(UPLOAD_FOLDER, fname))
+    video_url = "/uploads/" + fname
     rid = str(uuid.uuid4())[:8]
     c = db()
-    c.execute("INSERT INTO reels VALUES (?,?,?,?,?,?,?,?)", (rid, user, name, title, tag, video, identity, time.time()))
+    c.execute("INSERT INTO reels VALUES (?,?,?,?,?,?,?,?)", (rid, user, name, title, tag, video_url, identity, time.time()))
     c.commit(); c.close()
-    return jsonify({"ok": True, "message": "Your video is posted! Thank you for helping other workers. You can delete it anytime."})
+    return jsonify({"ok": True, "message": "Your REAL video is uploaded! Thank you for helping other workers. You can delete it anytime."})
 
 @app.route("/reels/<rid>", methods=["DELETE"])
 def del_reel(rid):
@@ -357,6 +409,11 @@ def del_reel(rid):
         c.close(); return jsonify({"error": "Video not found"}), 404
     if row["owner"] != user:
         c.close(); return jsonify({"error": "You can only delete your own video"}), 403
+    try:
+        p = row["video"].replace("/uploads/", "")
+        fp = os.path.join(UPLOAD_FOLDER, p)
+        if os.path.exists(fp): os.remove(fp)
+    except: pass
     c.execute("DELETE FROM reels WHERE id=?", (rid,))
     c.commit(); c.close()
     return jsonify({"ok": True, "message": "Video deleted."})
